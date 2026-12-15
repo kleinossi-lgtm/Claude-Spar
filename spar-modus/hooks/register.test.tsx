@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { MODEL_IDS, tierFromModel } from './register'
+
 const PANE = {
   plugin: 'spar-modus',
   component: 'Pane',
@@ -19,4 +21,17 @@ test('Pane zeigt Schalter und letztes Modell', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /Spar-Modus: AN/ }))?.text).toBe('Spar-Modus: AN')
   expect(await ui.find({ type: 'Text', text: /noch keine Antwort/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('Einstufung nutzt echte Modell-IDs', () => {
+  expect(MODEL_IDS.haiku).toBe('claude-haiku-5-5')
+  expect(MODEL_IDS.sonnet).toBe('claude-sonnet-5-5')
+  expect(MODEL_IDS.opus).toBe('claude-opus-5-5')
+})
+
+test('tierFromModel erkennt das tatsächliche Modell', () => {
+  expect(tierFromModel('claude-haiku-5-5')).toBe('haiku')
+  expect(tierFromModel('Claude-Sonnet-5-5')).toBe('sonnet')
+  expect(tierFromModel('claude-opus-5-5')).toBe('opus')
+  expect(tierFromModel('')).toBeNull()
 })

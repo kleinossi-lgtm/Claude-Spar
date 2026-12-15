@@ -13,6 +13,21 @@ const force = atom({ plugin: 'spar-modus', key: 'force' } as const, false, { sha
 
 type Tier = 'haiku' | 'sonnet' | 'opus'
 
+// Die Laufzeit erwartet echte Modell-IDs, Kurznamen wie 'haiku' werden sonst ignoriert.
+export const MODEL_IDS: Record<Tier, string> = {
+  haiku: 'claude-haiku-5-5',
+  sonnet: 'claude-sonnet-5-5',
+  opus: 'claude-opus-5-5',
+}
+
+export function tierFromModel(model: string): Tier | null {
+  const m = model.toLowerCase()
+  if (m.includes('haiku')) return 'haiku'
+  if (m.includes('sonnet')) return 'sonnet'
+  if (m.includes('opus')) return 'opus'
+  return null
+}
+
 const LONG = 300 // ab hier gilt ein Prompt als richtige Arbeit
 const HUGE = 1500 // ab hier schwere Aufgabe
 const FORCE_PREFIX = '++' // erzwingt Opus für diesen Prompt
@@ -100,7 +115,7 @@ export const register: Register = on => {
     if (p === null || p.turnId !== e.turnId) {
       return yield* next(e)
     }
-    return yield* next({ ...e, model: p.model })
+    return yield* next({ ...e, model: MODEL_IDS[p.model as Tier] ?? p.model })
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -110,7 +125,17 @@ export const register: Register = on => {
     const used = e.usage?.model ?? (p?.turnId === e.turnId ? p.model : '')
     if (used !== '') {
       await update($, last, () => used)
-      $.ui.status(line(await read($, enabled), `letzte Antwort: ${label(used)}`))
+      const wanted = p?.turnId === e.turnId ? p.model : ''
+      const isOn = await read($, enabled)
+      const mismatch = isOn && wanted !== '' && tierFromModel(used) !== wanted
+      $.ui.status(
+        line(
+          isOn,
+          mismatch
+            ? `Einstufung: ${label(wanted)} · tatsächlich: ${label(used)} (Wechsel nicht umgesetzt)`
+            : `letzte Antwort: ${label(used)}`,
+        ),
+      )
     }
 
     return next(e)
